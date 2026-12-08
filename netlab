@@ -23,6 +23,21 @@ detect_mode() {
 }
 MODE="$(detect_mode)"
 
+# ---- almacenamiento y recursos de la VM ----------------------------------
+# Si existe ~/goinfre (42: home de 3 GB) todo va allí y la VM es pequeña.
+# Se aplica a TODOS los comandos vagrant (install, ssh, halt, destroy...).
+setup_vm_env() {
+  local store="${NETLAB_STORAGE:-}"
+  [ -z "$store" ] && [ -d "$HOME/goinfre" ] && store="$HOME/goinfre"
+  if [ -n "$store" ]; then
+    export VAGRANT_HOME="$store/vagrant.d"
+    mkdir -p "$VAGRANT_HOME" "$store/VMs"
+    have VBoxManage && VBoxManage setproperty machinefolder "$store/VMs" >/dev/null 2>&1
+    export VM_CPUS="${VM_CPUS:-2}" VM_MEMORY_MB="${VM_MEMORY_MB:-4096}" VM_DISK_GB="${VM_DISK_GB:-30}"
+  fi
+}
+[ "$MODE" = vm ] && setup_vm_env
+
 # ---- ejecución de comandos en el "entorno de laboratorio" ----------------
 # lab_exec [-t] comando...   (en vm: dentro de la VM; en native: local)
 lab_exec() {
@@ -52,6 +67,7 @@ lab_file() { local n; n="$(lab_num "$1")"; local f="ex$n/lab_$n.yaml"; [ -f "$RO
 cmd_env() {
   echo "modo:       $MODE"
   echo "repositorio: $ROOT"
+  [ -n "${VAGRANT_HOME:-}" ] && echo "VAGRANT_HOME: $VAGRANT_HOME  (VM: ${VM_CPUS:-?} vCPU, ${VM_MEMORY_MB:-?} MB, ${VM_DISK_GB:-?} GB)"
   have vagrant && echo "vagrant:    $(vagrant --version)"
   have VBoxManage && echo "virtualbox: $(VBoxManage --version)"
   have docker && echo "docker:     $(docker --version 2>/dev/null)"
@@ -72,22 +88,22 @@ cmd_install() {
   if [ "$MODE" = vm ]; then
     have vagrant || die "falta vagrant"
     local p; p="$(pick_provider)"
-    echo ">> VM con proveedor $p"
+    echo ">> VM con proveedor $p | VAGRANT_HOME=${VAGRANT_HOME:-~/.vagrant.d} | ${VM_CPUS:-8} vCPU, ${VM_MEMORY_MB:-16384} MB, ${VM_DISK_GB:-60} GB"
     if [ "$p" = libvirt ] && ! virsh -c qemu:///system list >/dev/null 2>&1; then export LIBVIRT_SESSION=1; fi
     (cd "$ROOT" && vagrant up --provider="$p")
   else
     # native / Codespaces: provisión directa en esta máquina (requiere sudo/root).
     [ "$(id -u)" -eq 0 ] || have sudo || die "se necesita root o sudo; en un anfitrión sin sudo usa Vagrant"
     local user="${SUDO_USER:-$(id -un)}"; [ "$user" = root ] && user="${NETLAB_USER:-root}"
-    for s in 01-base 02-docker 03-containerlab 04-image-debian 05-image-openwrt 06-image-sonic 07-environment; do
-      as_root env REPO_DIR="$ROOT" TARGET_USER="$user" PROVISION_DIR="$ROOT/provision" bash "$ROOT/provision/$s.sh" || die "falló $s"
+    for s in 01-base 02-docker 03-containerlab 04-images 07-environment; do
+      as_root env REPO_DIR="$ROOT" TARGET_USER="$user" PROVISION_DIR="$ROOT/provision" SKIP_DISK_GROW=1 bash "$ROOT/provision/$s.sh" || die "falló $s"
     done
     [ -c /dev/kvm ] && as_root chmod 666 /dev/kvm
     echo ">> Instalado. Abre una sesión nueva (grupos docker/clab_admins) y ejecuta: ./netlab check"
   fi
 }
 
-cmd_vm() {  # ssh | halt | destroy | status | provision
+cmd_vm() {  # ssh | halt | destroy-vm | status | provision
   [ "$MODE" = vm ] || die "'$1' solo aplica al modo vm (Vagrant)"
   case "$1" in
     ssh)       (cd "$ROOT" && vagrant ssh) ;;
@@ -144,7 +160,7 @@ netlab — CLI de los laboratorios Containerlab   (modo detectado: $MODE)
 
 Entorno
   install                 prepara el entorno (VM con Vagrant, o instalación nativa/Codespaces)
-  env                     muestra modo y herramientas detectadas
+  env                     muestra modo, rutas y herramientas detectadas
   check | smoke [args]    comprobación del entorno / prueba de despliegue
   ssh | halt | provision | status | destroy-vm    (solo modo vm)
 
@@ -153,7 +169,9 @@ Laboratorios (NN = 1..19)
   deploy NN | destroy NN | redeploy NN | inspect [NN] | destroy-all
   sh NN nodo [cmd]        shell (o comando) en un nodo
 
-Variables: NETLAB_MODE=vm|native, NETLAB_PROVIDER=libvirt|virtualbox
+Variables: NETLAB_MODE=vm|native, NETLAB_PROVIDER=libvirt|virtualbox,
+           NETLAB_STORAGE=<dir> (VM y cajas; por defecto ~/goinfre si existe),
+           VM_CPUS, VM_MEMORY_MB, VM_DISK_GB
 U
 }
 
