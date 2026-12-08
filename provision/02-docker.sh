@@ -25,8 +25,8 @@ else
   log "Docker ya instalado"
 fi
 
-systemctl enable --now docker
-usermod -aG docker vagrant
+if [ -d /run/systemd/system ]; then systemctl enable --now docker; fi
+usermod -aG docker "$TARGET_USER"
 
 # Esperar al daemon.
 for _ in $(seq 1 30); do docker info >/dev/null 2>&1 && break; sleep 1; done

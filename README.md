@@ -143,3 +143,29 @@ vagrant destroy -f                     # eliminar la VM y su disco (se pierden l
 ## Documentación
 
 [Containerlab](https://containerlab.dev/) · [vrnetlab OpenWrt](https://github.com/srl-labs/vrnetlab/tree/master/openwrt) · [kind sonic-vs](https://containerlab.dev/manual/kinds/sonic-vs/) · [OpenWrt UCI](https://openwrt.org/docs/guide-user/base-system/uci) · [SONiC](https://sonic-net.github.io/SONiC/) · [FRRouting](https://docs.frrouting.org/)
+
+## Anfitrión sin sudo
+
+Con libvirt y `/dev/kvm` accesibles al usuario (grupo `kvm`), usa libvirt de usuario:
+
+```bash
+LIBVIRT_SESSION=1 vagrant up
+```
+
+La carpeta se sincroniza con `rsync`: tras editar en el anfitrión, `vagrant rsync`.
+
+## GitHub Codespaces
+
+Sin Vagrant: *Code → Codespaces → New with options*, máquina de 8 núcleos. El `devcontainer` ejecuta `provision/` y deja listas las tres imágenes (la primera creación tarda varios minutos). Después, desde la raíz: `containerlab deploy -t ex01/lab_01.yaml`. Si falla por permisos, antepón `sudo -E`.
+
+## Anfitrión sin sudo con VirtualBox (p. ej. 42)
+
+Guarda cajas y discos en el espacio grande (no en el home):
+
+```bash
+export VAGRANT_HOME=~/goinfre/vagrant.d
+mkdir -p ~/goinfre/VMs && VBoxManage setproperty machinefolder ~/goinfre/VMs
+VM_CPUS=4 VM_MEMORY_MB=8192 VM_DISK_GB=30 vagrant up --provider=virtualbox
+```
+
+Caja por defecto `bento/debian-13` (cambiable con `VM_BOX_VBOX`). El KVM anidado depende de que VirtualBox lo permita en esa máquina; si `check-environment.sh` falla en KVM, los laboratorios Linux y SONiC siguen funcionando y solo OpenWrt no.

@@ -17,6 +17,9 @@ EOP
 # 2) Sesiones SSH sin shell de login (p. ej. `vagrant ssh -c`): pam_env.
 sed -i '/^# BEGIN netlab/,/^# END netlab/d' /etc/environment
 { echo "# BEGIN netlab"; cat "$ENV_FILE"; echo "# END netlab"; } >> /etc/environment
+# 1b) Terminales interactivas sin login (VS Code/Codespaces).
+sed -i '/# BEGIN netlab/,/# END netlab/d' /etc/bash.bashrc
+printf '# BEGIN netlab\n[ -r /etc/netlab/images.env ] && { set -a; . /etc/netlab/images.env; set +a; }\n# END netlab\n' >> /etc/bash.bashrc
 # 3) sudo conserva las variables.
 cat > /etc/sudoers.d/netlab-env <<'EOS'
 Defaults env_keep += "DEBIAN_IMAGE OPENWRT_IMAGE SONIC_VS_IMAGE"

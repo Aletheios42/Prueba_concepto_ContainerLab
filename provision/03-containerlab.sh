@@ -19,7 +19,7 @@ fi
 
 # Grupo clab_admins (lo crea el paquete; se garantiza por idempotencia).
 getent group clab_admins >/dev/null || groupadd clab_admins
-usermod -aG clab_admins vagrant
+usermod -aG clab_admins "$TARGET_USER"
 
 containerlab version | sed 's/^/    /'
 # Confirmar que reconoce los kinds usados por los ejercicios.
