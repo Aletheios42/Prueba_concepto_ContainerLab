@@ -193,7 +193,9 @@ La carpeta se sincroniza con `rsync`: tras editar en el anfitrión, `vagrant rsy
 
 ## GitHub Codespaces
 
-Sin Vagrant: *Code → Codespaces → New with options*, máquina de 8 núcleos. El `devcontainer` ejecuta `provision/` y deja listas las tres imágenes (la primera creación tarda varios minutos). Después, desde la raíz: `containerlab deploy -t ex01/lab_01.yaml`. Si falla por permisos, antepón `sudo -E`.
+Sin Vagrant: *Code → Codespaces → New with options*, máquina de 8 núcleos. Codespaces usa Docker-in-Docker dentro del devcontainer: Containerlab necesita acceder a los namespaces de red que crea Docker, algo que no funciona con el socket Docker externo. El `devcontainer` ejecuta `provision/` y deja lista la imagen Debian para los laboratorios Linux; OpenWrt y SONiC no se instalan en este perfil.
+
+Después de cambiar el feature de Docker, reconstruye el Codespace (*Command Palette → Dev Containers: Rebuild Container*). Al terminar, desde la raíz ejecuta `./netlab check` y `./netlab deploy 01` (o `containerlab deploy -t ex01/lab_01.clab.yaml`). Para OpenWrt hace falta KVM anidado, que Codespaces puede no exponer.
 
 ## Anfitrión sin sudo con VirtualBox (p. ej. 42)
 

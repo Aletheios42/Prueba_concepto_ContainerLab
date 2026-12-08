@@ -41,6 +41,7 @@ apt-get install -y -qq --no-install-recommends \
   gzip tar coreutils
 
 # --- Módulos del kernel necesarios para los laboratorios ---
+mkdir -p /etc/modules-load.d
 cat > /etc/modules-load.d/netlab.conf <<'MOD'
 bridge
 8021q

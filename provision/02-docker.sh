@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Docker Engine nativo o Docker externo proporcionado por Codespaces.
+# Docker Engine nativo o Docker-in-Docker en Codespaces.
 source "${PROVISION_DIR:-/vagrant/provision}/lib.sh"
 
-# Codespaces: Docker Outside of Docker proporciona el socket y el daemon.
+# Codespaces: el feature docker-in-docker proporciona el daemon local.
 if [ "${NETLAB_PROFILE:-}" = "codespaces" ] ||
    [ -n "${CODESPACES:-}" ]; then
 
@@ -22,7 +22,7 @@ if [ "${NETLAB_PROFILE:-}" = "codespaces" ] ||
         usermod -aG docker "$TARGET_USER"
     fi
 
-    log "Usando daemon Docker externo"
+    log "Usando Docker Engine local de Codespaces"
     log "OK: $(docker --version)"
     exit 0
 fi

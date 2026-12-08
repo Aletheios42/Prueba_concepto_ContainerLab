@@ -31,7 +31,7 @@ run_provision() {
     bash "$PROVISION_DIR/$script.sh"
 }
 
-log "Comprobando Docker externo"
+log "Comprobando Docker Engine de Codespaces"
 
 command -v docker >/dev/null 2>&1 ||
     die "Docker CLI no está instalado."
