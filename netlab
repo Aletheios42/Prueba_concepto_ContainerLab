@@ -3,8 +3,8 @@
 # CLI único del curso.
 #
 # Entornos:
-#   vm          Anfitrión con Vagrant (p. ej. 42): ejecuta todo dentro de la VM.
-#   native      Linux con Docker y Containerlab.
+#   vm          Anfitrión con una VM Vagrant existente: ejecuta dentro de ella.
+#   native      Linux con Docker y Containerlab, incluida la propia VM.
 #   codespaces  GitHub Codespaces: usa Docker Outside of Docker.
 #
 # En 42 se mantiene el flujo Vagrant + VirtualBox.
@@ -40,34 +40,6 @@ as_root() {
   fi
 }
 
-# ---- detección de modo -------------------------------------------------
-
-detect_mode() {
-  # Codespaces tiene prioridad: nunca debe intentar utilizar Vagrant.
-  if [ -n "${CODESPACES:-}" ] ||
-     [ "${NETLAB_PROFILE:-}" = "codespaces" ]; then
-    echo codespaces
-    return
-  fi
-
-  if [ -n "${NETLAB_MODE:-}" ]; then
-    echo "$NETLAB_MODE"
-    return
-  fi
-
-  if have containerlab && have docker; then
-    echo native
-  elif have vagrant && [ -f "$ROOT/Vagrantfile" ]; then
-    echo vm
-  elif [ "$(id -u)" -eq 0 ] || have sudo; then
-    echo native
-  else
-    echo none
-  fi
-}
-
-MODE="$(detect_mode)"
-
 # ---- almacenamiento y recursos de la VM -------------------------------
 
 # Si existe ~/goinfre (42: home de 3 GB), todo va allí y la VM es pequeña.
@@ -94,6 +66,52 @@ setup_vm_env() {
   fi
 }
 
+# ---- detección de modo -------------------------------------------------
+
+has_vagrant_machine() {
+  local id
+  for id in "$ROOT"/.vagrant/machines/default/*/id; do
+    [ -f "$id" ] && return 0
+  done
+  return 1
+}
+
+is_vagrant_guest() {
+  [ -r /vagrant/Vagrantfile ] &&
+    [ "$(hostname 2>/dev/null)" = netlab ]
+}
+
+detect_mode() {
+  # Codespaces tiene prioridad: nunca debe intentar utilizar Vagrant.
+  if [ -n "${CODESPACES:-}" ] ||
+     [ "${NETLAB_PROFILE:-}" = "codespaces" ]; then
+    echo codespaces
+    return
+  fi
+
+  if [ -n "${NETLAB_MODE:-}" ]; then
+    echo "$NETLAB_MODE"
+    return
+  fi
+
+  # Dentro de la VM, ejecuta Containerlab localmente; no uses vagrant ssh.
+  if is_vagrant_guest; then
+    echo native
+  elif have vagrant && [ -f "$ROOT/Vagrantfile" ] &&
+       has_vagrant_machine; then
+    echo vm
+  elif have containerlab && have docker; then
+    echo native
+  elif have vagrant && [ -f "$ROOT/Vagrantfile" ]; then
+    echo vm
+  elif [ "$(id -u)" -eq 0 ] || have sudo; then
+    echo native
+  else
+    echo none
+  fi
+}
+
+MODE="$(detect_mode)"
 [ "$MODE" = vm ] && setup_vm_env
 
 # ---- ejecución de comandos en el entorno de laboratorio ---------------
@@ -305,7 +323,7 @@ cmd_install() {
 # ---- comandos exclusivos de Vagrant -----------------------------------
 
 cmd_vm() {
-  # ssh | halt | destroy-vm | status | provision
+  # ssh | halt | status | provision
 
   [ "$MODE" = vm ] ||
     die "'$1' solo aplica al modo vm (Vagrant)"
@@ -327,9 +345,6 @@ cmd_vm() {
       (cd "$ROOT" && vagrant status)
       ;;
 
-    destroy-vm)
-      (cd "$ROOT" && vagrant destroy -f)
-      ;;
   esac
 }
 
@@ -419,7 +434,44 @@ cmd_inspect() {
 }
 
 cmd_destroy_all() {
+  is_vagrant_guest &&
+    die "destroy-all debe ejecutarse en el anfitrión para poder eliminar la VM; usa destroy-labs dentro de ella"
+
+  if has_vagrant_machine; then
+    have vagrant ||
+      die "hay una VM Vagrant de este proyecto, pero vagrant no está instalado"
+
+    # Eliminar la VM también elimina sus contenedores, redes e imágenes.
+    # Si el modo activo es nativo, limpia además sus laboratorios locales.
+    if [ "$MODE" != vm ]; then
+      cmd_destroy_labs || return
+    fi
+    cmd_destroy_vm
+  else
+    cmd_destroy_labs
+  fi
+}
+
+cmd_destroy_labs() {
   run_clab destroy-all
+}
+
+cmd_destroy_vm() {
+  is_vagrant_guest &&
+    die "destroy-vm debe ejecutarse en el anfitrión, no dentro de la VM"
+
+  have vagrant || die "falta vagrant"
+  [ -f "$ROOT/Vagrantfile" ] ||
+    die "no se encontró Vagrantfile en el repositorio"
+
+  if ! has_vagrant_machine; then
+    echo "No hay una VM Vagrant de este proyecto que eliminar."
+    return 0
+  fi
+
+  setup_vm_env
+  echo ">> Eliminando la VM y todo su disco (incluidas las imágenes)"
+  (cd "$ROOT" && vagrant destroy -f)
 }
 
 # ---- acceso a nodos ----------------------------------------------------
@@ -472,7 +524,6 @@ Vagrant (solo modo vm)
   halt                    detiene la VM
   provision               vuelve a provisionar la VM
   status                  estado de la VM
-  destroy-vm              destruye la VM
 
 Laboratorios (NN = 1..19)
   list                    ejercicios disponibles
@@ -480,11 +531,13 @@ Laboratorios (NN = 1..19)
   destroy NN              destruye un ejercicio
   redeploy NN             destruye y vuelve a desplegar
   inspect [NN]            inspecciona un ejercicio o todos
-  destroy-all             destruye todos los laboratorios
+  destroy-labs            destruye laboratorios del entorno detectado
+  destroy-all | fclean    destruye los laboratorios y la VM Vagrant del proyecto
+  destroy-vm              elimina solo la VM Vagrant y su disco
   sh NN nodo [cmd]        shell o comando en un nodo
 
 Variables
-  NETLAB_MODE=vm|native
+  NETLAB_MODE=vm|native   opcional: fuerza el modo
   NETLAB_PROFILE=codespaces
   NETLAB_PROVIDER=libvirt|virtualbox
   NETLAB_STORAGE=<dir>
@@ -508,7 +561,7 @@ case "$sub" in
     cmd_install
     ;;
 
-  ssh|halt|provision|status|destroy-vm)
+  ssh|halt|provision|status)
     cmd_vm "$sub"
     ;;
 
@@ -532,8 +585,16 @@ case "$sub" in
     cmd_inspect "${1:-}"
     ;;
 
-  destroy-all)
+  destroy-labs)
+    cmd_destroy_labs
+    ;;
+
+  destroy-all|fclean)
     cmd_destroy_all
+    ;;
+
+  destroy-vm)
+    cmd_destroy_vm
     ;;
 
   sh|shell|exec)

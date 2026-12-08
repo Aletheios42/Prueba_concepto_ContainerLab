@@ -12,11 +12,28 @@ Una sola interfaz para los tres entornos (VM con Vagrant, Codespaces o instalaci
 ./netlab list             # ejercicios y tipos de nodo
 ./netlab deploy 08        # despliega ex08 (también destroy, redeploy, inspect)
 ./netlab sh 08 router     # shell en un nodo
-./netlab destroy-all
-./netlab ssh | halt | destroy-vm    # solo modo VM
+./netlab destroy-labs     # elimina laboratorios, conserva VM e imágenes
+./netlab destroy-all      # limpieza total (alias: ./netlab fclean)
+./netlab ssh | halt       # gestión de la VM cuando está seleccionada
 ```
 
-El modo se detecta solo (`./netlab env`): con Containerlab y Docker locales usa el entorno local; si no, usa Vagrant y ejecuta los comandos dentro de la VM. Se puede forzar con `NETLAB_MODE=vm|native`.
+El modo se detecta solo (`./netlab env`): Codespaces tiene prioridad; si ya existe una VM Vagrant de este repositorio, se usa esa VM; si no, se usa Containerlab y Docker locales, o Vagrant si no hay instalación local. Dentro de la VM, los comandos se ejecutan localmente. `NETLAB_MODE=vm|native` queda disponible como opción avanzada para forzar el modo.
+
+`destroy-all` elimina los laboratorios del entorno seleccionado y, si existe, destruye también la VM Vagrant y su disco (incluidas las imágenes). Dentro de la VM no se puede borrar el disco anfitrión: allí usa `./netlab destroy-labs` y ejecuta `./netlab destroy-all` desde el anfitrión. `destroy-vm` elimina solo la VM.
+
+### Autocompletado de Containerlab
+
+El provisionamiento instala automáticamente los completions oficiales de Containerlab para Bash. En una instalación ya existente, carga el completion en la sesión actual con:
+
+```bash
+source <(containerlab completion bash)
+```
+
+Para habilitarlo en sesiones Bash posteriores en Debian/Ubuntu:
+
+```bash
+containerlab completion bash | sudo tee /etc/bash_completion.d/containerlab >/dev/null
+```
 
 ## Scripts
 
@@ -166,11 +183,13 @@ Método: interfaces y enlace → VLAN/bridge/MAC → direcciones y ARP → ruta 
 ## 9. Apagado y eliminación de la VM
 
 ```bash
-containerlab destroy --all --cleanup   # dentro de la VM
-vagrant halt                           # apagar (conserva imágenes)
-vagrant up                             # reanudar
-vagrant destroy -f                     # eliminar la VM y su disco (se pierden las imágenes)
+./netlab destroy-labs   # solo contenedores/laboratorios; conserva la VM
+./netlab halt            # apaga la VM y conserva sus datos
+./netlab up              # inicia o prepara el entorno detectado
+./netlab destroy-all     # elimina laboratorios y VM/datos de este proyecto
 ```
+
+`destroy-all` no elimina las cajas ni la caché global de Vagrant, que pueden ser compartidas por otros proyectos.
 
 ## Notas
 

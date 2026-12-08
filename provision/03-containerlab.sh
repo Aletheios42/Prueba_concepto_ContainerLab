@@ -23,4 +23,8 @@ usermod -aG clab_admins "$TARGET_USER"
 
 containerlab version | sed 's/^/    /'
 # Confirmar que reconoce los kinds usados por los ejercicios.
+install -d -m 0755 /etc/bash_completion.d
+containerlab completion bash > /etc/bash_completion.d/containerlab
+chmod 0644 /etc/bash_completion.d/containerlab
+log "Completions de Bash instaladas para Containerlab"
 log "OK"
