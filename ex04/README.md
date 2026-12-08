@@ -4,7 +4,7 @@
 
 Investigar: **gateway predeterminado incorrecto**.
 
-Escenario inicial: h1 utiliza una puerta de enlace que no pertenece al segmento conectado. Debe poder alcanzar su destino remoto.
+Escenario inicial: h1 utiliza una puerta de enlace que no pertenece al segmento de `eth1`. El destino remoto de prueba es `198.51.100.2`.
 
 ## 2. Teoría
 

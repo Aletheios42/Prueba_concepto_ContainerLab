@@ -1,5 +1,9 @@
 name: lab06
 
+mgmt:
+  network: lab06-mgmt
+  ipv4-subnet: 10.255.6.0/24
+
 topology:
   nodes:
         lab:
@@ -8,6 +12,12 @@ topology:
           binds:
             - ../images/debian13:/opt/netlab-image:ro
           cmd: sleep infinity
+          exec:
+            - ip netns add ns1
+            - ip netns add ns2
+            - ip link add veth1 type veth peer name veth2
+            - ip link set veth1 netns ns1
+            - ip link set veth2 netns ns2
 
   links:
     []

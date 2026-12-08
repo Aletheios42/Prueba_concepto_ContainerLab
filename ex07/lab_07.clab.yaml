@@ -1,5 +1,9 @@
 name: lab07
 
+mgmt:
+  network: lab07-mgmt
+  ipv4-subnet: 10.255.7.0/24
+
 topology:
   nodes:
         h1:
@@ -8,24 +12,37 @@ topology:
           binds:
             - ../images/debian13:/opt/netlab-image:ro
           cmd: sleep infinity
+          exec:
+            - ip link set eth1 up
+            - ip addr add 192.168.7.11/24 dev eth1
         h2:
           kind: linux
           image: ${DEBIAN_IMAGE:=netlab-debian13:local}
           binds:
             - ../images/debian13:/opt/netlab-image:ro
           cmd: sleep infinity
+          exec:
+            - ip link set eth1 up
+            - ip addr add 192.168.7.12/24 dev eth1
         h3:
           kind: linux
           image: ${DEBIAN_IMAGE:=netlab-debian13:local}
           binds:
             - ../images/debian13:/opt/netlab-image:ro
           cmd: sleep infinity
+          exec:
+            - ip link set eth1 up
+            - ip addr add 192.168.7.13/24 dev eth1
         brhost:
           kind: linux
           image: ${DEBIAN_IMAGE:=netlab-debian13:local}
           binds:
             - ../images/debian13:/opt/netlab-image:ro
           cmd: sleep infinity
+          exec:
+            - ip link set eth1 up
+            - ip link set eth2 up
+            - ip link set eth3 up
 
   links:
     - endpoints: ["h1:eth1", "brhost:eth1"]

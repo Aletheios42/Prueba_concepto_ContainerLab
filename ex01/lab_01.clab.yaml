@@ -1,5 +1,9 @@
 name: lab01
 
+mgmt:
+  network: lab01-mgmt
+  ipv4-subnet: 10.255.0.0/24
+
 topology:
   nodes:
         h1:
@@ -8,12 +12,18 @@ topology:
           binds:
             - ../images/debian13:/opt/netlab-image:ro
           cmd: sleep infinity
+          exec:
+            - ip link set eth1 up
+            - ip addr add 192.168.1.1/24 dev eth1
         h2:
           kind: linux
           image: ${DEBIAN_IMAGE:=netlab-debian13:local}
           binds:
             - ../images/debian13:/opt/netlab-image:ro
           cmd: sleep infinity
+          exec:
+            - ip link set eth1 up
+            - ip addr add 192.168.2.2/24 dev eth1
 
   links:
     - endpoints: ["h1:eth1", "h2:eth1"]

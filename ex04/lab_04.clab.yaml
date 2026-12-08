@@ -1,5 +1,9 @@
 name: lab04
 
+mgmt:
+  network: lab04-mgmt
+  ipv4-subnet: 10.255.4.0/24
+
 topology:
   nodes:
         h1:
@@ -8,19 +12,45 @@ topology:
           binds:
             - ../images/debian13:/opt/netlab-image:ro
           cmd: sleep infinity
+          exec:
+            - ip link set eth1 up
+            - ip link set eth2 up
+            - ip addr add 192.168.1.2/24 dev eth1
+            - ip addr add 192.168.2.2/24 dev eth2
+            - ip route add default via 192.168.2.1 dev eth1 onlink
         gw:
           kind: linux
           image: ${DEBIAN_IMAGE:=netlab-debian13:local}
           binds:
             - ../images/debian13:/opt/netlab-image:ro
           cmd: sleep infinity
+          exec:
+            - ip link set eth1 up
+            - ip link set eth2 up
+            - ip addr add 192.168.1.1/24 dev eth1
+            - ip addr add 198.51.100.1/24 dev eth2
+            - sysctl -w net.ipv4.ip_forward=1
         decoy:
           kind: linux
           image: ${DEBIAN_IMAGE:=netlab-debian13:local}
           binds:
             - ../images/debian13:/opt/netlab-image:ro
           cmd: sleep infinity
+          exec:
+            - ip link set eth1 up
+            - ip addr add 192.168.2.1/24 dev eth1
+        remote:
+          kind: linux
+          image: ${DEBIAN_IMAGE:=netlab-debian13:local}
+          binds:
+            - ../images/debian13:/opt/netlab-image:ro
+          cmd: sleep infinity
+          exec:
+            - ip link set eth1 up
+            - ip addr add 198.51.100.2/24 dev eth1
+            - ip route replace default via 198.51.100.1
 
   links:
     - endpoints: ["h1:eth1", "gw:eth1"]
     - endpoints: ["h1:eth2", "decoy:eth1"]
+    - endpoints: ["gw:eth2", "remote:eth1"]

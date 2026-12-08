@@ -4,7 +4,7 @@
 
 Investigar: **bridging y routing con openwrt**.
 
-Escenario inicial: Compara dos dominios L2 y el encaminamiento entre ellos mediante OpenWrt.
+Escenario inicial: lan1 y lan2 tienen direccionamiento en subredes distintas, pero OpenWrt no proporciona conectividad entre ellas. Compara los dominios L2 y restaura el encaminamiento.
 
 ## 2. Teoría
 

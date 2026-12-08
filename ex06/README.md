@@ -4,7 +4,7 @@
 
 Investigar: **interfaces veth y network namespaces**.
 
-Escenario inicial: Construye dos namespaces y un par veth en el nodo `lab`; consigue conectividad entre ellos.
+Escenario inicial: En `lab` ya existen dos namespaces y un par veth, pero sus interfaces están sin direccionar y desactivadas. Completa la configuración para conseguir conectividad entre ellos.
 
 ## 2. Teoría
 

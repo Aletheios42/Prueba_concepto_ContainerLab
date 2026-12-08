@@ -1,5 +1,9 @@
 name: lab19
 
+mgmt:
+  network: lab19-mgmt
+  ipv4-subnet: 10.255.19.0/24
+
 topology:
   nodes:
         host1:
@@ -8,30 +12,64 @@ topology:
           binds:
             - ../images/debian13:/opt/netlab-image:ro
           cmd: sleep infinity
+          exec:
+            - ip link set eth1 up
+            - ip addr add 192.168.19.1/24 dev eth1
         vtep1:
           kind: linux
           image: ${DEBIAN_IMAGE:=netlab-debian13:local}
           binds:
             - ../images/debian13:/opt/netlab-image:ro
           cmd: sleep infinity
+          exec:
+            - ip link set eth1 up
+            - ip link set eth2 up
+            - ip addr add 192.0.2.1/30 dev eth2
+            - ip route add 192.0.2.6/32 via 192.0.2.2 dev eth2
+            - ip link add vxlan0 type vxlan id 100 local 192.0.2.1 remote 192.0.2.6 dev eth2 dstport 4789
+            - ip link add br0 type bridge
+            - ip link set eth1 master br0
+            - ip link set vxlan0 master br0
+            - ip link set br0 up
+            - ip link set vxlan0 up
         underlay:
           kind: linux
           image: ${DEBIAN_IMAGE:=netlab-debian13:local}
           binds:
             - ../images/debian13:/opt/netlab-image:ro
           cmd: sleep infinity
+          exec:
+            - ip link set eth1 up
+            - ip link set eth2 up
+            - ip addr add 192.0.2.2/30 dev eth1
+            - ip addr add 192.0.2.5/30 dev eth2
+            - sysctl -w net.ipv4.ip_forward=1
         vtep2:
           kind: linux
           image: ${DEBIAN_IMAGE:=netlab-debian13:local}
           binds:
             - ../images/debian13:/opt/netlab-image:ro
           cmd: sleep infinity
+          exec:
+            - ip link set eth1 up
+            - ip link set eth2 up
+            - ip addr add 192.0.2.6/30 dev eth1
+            - ip route add 192.0.2.1/32 via 192.0.2.5 dev eth1
+            - ip link add vxlan0 type vxlan id 200 local 192.0.2.6 remote 192.0.2.1 dev eth1 dstport 4789
+            - ip link add br0 type bridge
+            - ip link set eth2 master br0
+            - ip link set vxlan0 master br0
+            - ip link set br0 up
+            - ip link set vxlan0 up
         host2:
           kind: linux
           image: ${DEBIAN_IMAGE:=netlab-debian13:local}
           binds:
             - ../images/debian13:/opt/netlab-image:ro
           cmd: sleep infinity
+          exec:
+            - ip link set eth1 up
+            - ip addr add 192.168.19.2/24 dev eth1
 
   links:
     - endpoints: ["host1:eth1", "vtep1:eth1"]

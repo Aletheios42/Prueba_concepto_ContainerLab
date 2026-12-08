@@ -1,5 +1,9 @@
 name: lab18
 
+mgmt:
+  network: lab18-mgmt
+  ipv4-subnet: 10.255.18.0/24
+
 topology:
   nodes:
         h1:
@@ -8,33 +12,71 @@ topology:
           binds:
             - ../images/debian13:/opt/netlab-image:ro
           cmd: sleep infinity
+          exec:
+            - ip link set eth1 up
+            - ip addr add 192.168.18.2/24 dev eth1
+            - ip route replace default via 192.168.18.1
         sw1:
           kind: sonic-vs
           image: ${SONIC_VS_IMAGE}
+          exec:
+            - config interface startup Ethernet0
+            - config interface startup Ethernet4
+            - config vlan add 18
+            - config vlan member add 18 Ethernet0 -u
+            - config vlan member add 18 Ethernet4 -u
         r1:
           kind: linux
           image: ${DEBIAN_IMAGE:=netlab-debian13:local}
           binds:
             - ../images/debian13:/opt/netlab-image:ro
           cmd: sleep infinity
+          exec:
+            - ip link set eth1 up
+            - ip link set eth2 up
+            - ip addr add 192.168.18.1/24 dev eth1
+            - ip addr add 192.168.12.1/30 dev eth2
+            - ip route add 192.168.28.0/24 via 192.168.12.2
+            - sysctl -w net.ipv4.ip_forward=1
         r2:
           kind: linux
           image: ${DEBIAN_IMAGE:=netlab-debian13:local}
           binds:
             - ../images/debian13:/opt/netlab-image:ro
           cmd: sleep infinity
+          exec:
+            - ip link set eth1 up
+            - ip link set eth2 up
+            - ip addr add 192.168.12.2/30 dev eth1
+            - ip addr add 192.168.28.1/24 dev eth2
+            - ip route add 192.168.18.0/24 via 192.168.12.1
+            - sysctl -w net.ipv4.ip_forward=1
+            - nft add table inet lab
+            - nft 'add chain inet lab forward { type filter hook forward priority 0; policy accept; }'
+            - nft add rule inet lab forward ip protocol icmp drop
         sw2:
           kind: linux
           image: ${DEBIAN_IMAGE:=netlab-debian13:local}
           binds:
             - ../images/debian13:/opt/netlab-image:ro
           cmd: sleep infinity
+          exec:
+            - ip link add br0 type bridge
+            - ip link set eth1 up
+            - ip link set eth2 up
+            - ip link set eth1 master br0
+            - ip link set eth2 master br0
+            - ip link set br0 up
         h2:
           kind: linux
           image: ${DEBIAN_IMAGE:=netlab-debian13:local}
           binds:
             - ../images/debian13:/opt/netlab-image:ro
           cmd: sleep infinity
+          exec:
+            - ip link set eth1 up
+            - ip addr add 192.168.28.2/24 dev eth1
+            - ip route replace default via 192.168.28.1
 
   links:
     - endpoints: ["h1:eth1", "sw1:eth1"]

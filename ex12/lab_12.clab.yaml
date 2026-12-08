@@ -1,5 +1,9 @@
 name: lab12
 
+mgmt:
+  network: lab12-mgmt
+  ipv4-subnet: 10.255.12.0/24
+
 topology:
   nodes:
         client:
@@ -8,12 +12,20 @@ topology:
           binds:
             - ../images/debian13:/opt/netlab-image:ro
           cmd: sleep infinity
+          exec:
+            - ip link set eth1 up
+            - ip addr add 192.168.53.2/24 dev eth1
         dns:
           kind: linux
           image: ${DEBIAN_IMAGE:=netlab-debian13:local}
           binds:
             - ../images/debian13:/opt/netlab-image:ro
+            - ./dnsmasq.conf:/etc/dnsmasq.d/lab.conf:ro
           cmd: sleep infinity
+          exec:
+            - ip link set eth1 up
+            - ip addr add 192.168.53.53/24 dev eth1
+            - dnsmasq --conf-file=/etc/dnsmasq.d/lab.conf
 
   links:
     - endpoints: ["client:eth1", "dns:eth1"]

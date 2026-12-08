@@ -4,7 +4,7 @@
 
 Investigar: **rutas estáticas entre routers openwrt**.
 
-Escenario inicial: Dos routers OpenWrt deben intercambiar tráfico entre LANs mediante rutas estáticas.
+Escenario inicial: Las LAN tienen direccionamiento preparado, pero los dos routers OpenWrt parten sin configurar. Deben intercambiar tráfico entre LANs mediante rutas estáticas y necesitan rutas de ida y retorno.
 
 ## 2. Teoría
 

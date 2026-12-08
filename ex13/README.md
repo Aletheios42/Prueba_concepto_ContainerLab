@@ -6,6 +6,8 @@ Investigar: **diagnóstico dhcp**.
 
 Escenario inicial: El cliente no obtiene una concesión debido a un problema en el intercambio DHCP.
 
+El servidor `dnsmasq` anuncia un ámbito que no coincide con la red de `eth1`. La imagen Debian necesita incluir `dnsmasq`; si ya estaba construida, reconstruye `netlab-debian13:local` desde la raíz con `docker build -t netlab-debian13:local images/debian13`.
+
 ## 2. Teoría
 
 DHCPv4 utiliza el intercambio Discover, Offer, Request y Acknowledge (DORA) para asignar la configuración al cliente.

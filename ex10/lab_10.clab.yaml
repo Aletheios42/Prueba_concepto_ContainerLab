@@ -1,5 +1,9 @@
 name: lab10
 
+mgmt:
+  network: lab10-mgmt
+  ipv4-subnet: 10.255.10.0/24
+
 topology:
   nodes:
         h1:
@@ -8,18 +12,35 @@ topology:
           binds:
             - ../images/debian13:/opt/netlab-image:ro
           cmd: sleep infinity
+          exec:
+            - ip link set eth1 up
+            - ip addr add 192.168.10.1/24 dev eth1
         sw1:
           kind: sonic-vs
           image: ${SONIC_VS_IMAGE}
+          exec:
+            - config interface startup Ethernet0
+            - config interface startup Ethernet4
+            - config vlan add 100
+            - config vlan member add 100 Ethernet0 -u
+            - config vlan member add 100 Ethernet4
         sw2:
           kind: sonic-vs
           image: ${SONIC_VS_IMAGE}
+          exec:
+            - config interface startup Ethernet0
+            - config interface startup Ethernet4
+            - config vlan add 100
+            - config vlan member add 100 Ethernet4 -u
         h2:
           kind: linux
           image: ${DEBIAN_IMAGE:=netlab-debian13:local}
           binds:
             - ../images/debian13:/opt/netlab-image:ro
           cmd: sleep infinity
+          exec:
+            - ip link set eth1 up
+            - ip addr add 192.168.10.2/24 dev eth1
 
   links:
     - endpoints: ["h1:eth1", "sw1:eth1"]

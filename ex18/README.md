@@ -4,7 +4,7 @@
 
 Investigar: **diagnóstico integral de una red**.
 
-Escenario inicial: Una red multi-segmento combina switching, routing, servicios y filtrado. Localiza el punto de fallo.
+Escenario inicial: Una red multi-segmento combina switching, routing y filtrado. Localiza el punto de fallo.
 
 ## 2. Teoría
 

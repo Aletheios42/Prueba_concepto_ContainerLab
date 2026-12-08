@@ -4,7 +4,7 @@
 
 Investigar: **vxlan entre dos segmentos ethernet**.
 
-Escenario inicial: Dos VTEPs Linux extienden un segmento L2 sobre una red IP underlay.
+Escenario inicial: Dos VTEPs Linux extienden un segmento L2 sobre una red IP underlay, pero están configurados con VNI distintos.
 
 ## 2. Teoría
 

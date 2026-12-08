@@ -1,5 +1,9 @@
 name: lab02
 
+mgmt:
+  network: lab02-mgmt
+  ipv4-subnet: 10.255.2.0/24
+
 topology:
   nodes:
         h1:
@@ -8,18 +12,32 @@ topology:
           binds:
             - ../images/debian13:/opt/netlab-image:ro
           cmd: sleep infinity
+          exec:
+            - ip link set eth1 up
+            - ip addr add 192.168.10.2/24 dev eth1
+            - ip route replace default via 192.168.10.1
         r1:
           kind: linux
           image: ${DEBIAN_IMAGE:=netlab-debian13:local}
           binds:
             - ../images/debian13:/opt/netlab-image:ro
           cmd: sleep infinity
+          exec:
+            - ip link set eth1 up
+            - ip link set eth2 up
+            - ip addr add 192.168.10.1/24 dev eth1
+            - ip addr add 192.168.20.1/24 dev eth2
+            - sysctl -w net.ipv4.ip_forward=0
         h2:
           kind: linux
           image: ${DEBIAN_IMAGE:=netlab-debian13:local}
           binds:
             - ../images/debian13:/opt/netlab-image:ro
           cmd: sleep infinity
+          exec:
+            - ip link set eth1 up
+            - ip addr add 192.168.20.2/24 dev eth1
+            - ip route replace default via 192.168.20.1
 
   links:
     - endpoints: ["h1:eth1", "r1:eth1"]

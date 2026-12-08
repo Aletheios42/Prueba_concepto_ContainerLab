@@ -1,5 +1,9 @@
 name: lab14
 
+mgmt:
+  network: lab14-mgmt
+  ipv4-subnet: 10.255.14.0/24
+
 topology:
   nodes:
         lan1:
@@ -8,6 +12,10 @@ topology:
           binds:
             - ../images/debian13:/opt/netlab-image:ro
           cmd: sleep infinity
+          exec:
+            - ip link set eth1 up
+            - ip addr add 192.168.14.2/24 dev eth1
+            - ip route replace default via 192.168.14.1
         r1:
           kind: openwrt
           image: ${OPENWRT_IMAGE:=vrnetlab/openwrt_openwrt:24.10.0}
@@ -26,6 +34,10 @@ topology:
           binds:
             - ../images/debian13:/opt/netlab-image:ro
           cmd: sleep infinity
+          exec:
+            - ip link set eth1 up
+            - ip addr add 192.168.24.2/24 dev eth1
+            - ip route replace default via 192.168.24.1
 
   links:
     - endpoints: ["lan1:eth1", "r1:eth1"]
