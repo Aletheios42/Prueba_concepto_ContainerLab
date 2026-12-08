@@ -1,10 +1,32 @@
+
 {
-  "name": "containerlab-networking-course",
-  "image": "mcr.microsoft.com/devcontainers/base:trixie",
+  "name": "Netlab - Containerlab",
+  "build": {
+    "dockerfile": "Dockerfile"
+  },
   "features": {
-    "ghcr.io/devcontainers/features/docker-in-docker:2": { "moby": false }
+    "ghcr.io/devcontainers/features/docker-outside-of-docker:1": {
+      "moby": false,
+      "installDockerBuildx": true,
+      "installDockerCompose": true
+    }
   },
   "privileged": true,
-  "hostRequirements": { "cpus": 4, "memory": "16gb", "storage": "32gb" },
-  "postCreateCommand": "sudo bash .devcontainer/setup.sh"
+  "containerEnv": {
+    "NETLAB_PROFILE": "codespaces"
+  },
+  "postCreateCommand": "sudo bash .devcontainer/setup.sh",
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "ms-azuretools.vscode-docker",
+        "redhat.vscode-yaml"
+      ]
+    }
+  },
+  "hostRequirements": {
+    "cpus": 4,
+    "memory": "16gb",
+    "storage": "32gb"
+  }
 }
