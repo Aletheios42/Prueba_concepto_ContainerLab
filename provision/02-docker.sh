@@ -6,13 +6,13 @@ if ! have docker || ! dpkg -s docker-ce >/dev/null 2>&1; then
   log "Instalando Docker Engine"
   install -m 0755 -d /etc/apt/keyrings
   if [ ! -s /etc/apt/keyrings/docker.asc ]; then
-    retry curl -fsSL https://download.docker.com/linux/debian/gpg -o /etc/apt/keyrings/docker.asc
+    retry curl -fsSL https://download.docker.com/linux/${DOCKER_ID:-debian}/gpg -o /etc/apt/keyrings/docker.asc
     chmod a+r /etc/apt/keyrings/docker.asc
   fi
-  codename="$(. /etc/os-release && echo "$VERSION_CODENAME")"
+  codename="$(. /etc/os-release && echo "${UBUNTU_CODENAME:-$VERSION_CODENAME}")"
   cat > /etc/apt/sources.list.d/docker.sources <<REPO
 Types: deb
-URIs: https://download.docker.com/linux/debian
+URIs: https://download.docker.com/linux/${DOCKER_ID:-debian}
 Suites: ${codename}
 Components: stable
 Architectures: $(dpkg --print-architecture)

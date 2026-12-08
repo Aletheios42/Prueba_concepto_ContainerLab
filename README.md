@@ -2,6 +2,31 @@
 
 19 ejercicios independientes (`ex01`–`ex19`). Cada directorio contiene su topología `lab_NN.yaml` y su guía `README.md`. El repositorio incluye una VM Vagrant/libvirt que instala todo lo necesario.
 
+## CLI `./netlab`
+
+Una sola interfaz para los tres entornos (VM con Vagrant, Codespaces o instalación nativa con sudo):
+
+```bash
+./netlab install          # crea la VM (Vagrant) o provisiona la máquina local/Codespaces
+./netlab check            # comprueba el entorno
+./netlab list             # ejercicios y tipos de nodo
+./netlab deploy 08        # despliega ex08 (también destroy, redeploy, inspect)
+./netlab sh 08 router     # shell en un nodo
+./netlab destroy-all
+./netlab ssh | halt | destroy-vm    # solo modo VM
+```
+
+El modo se detecta solo (`./netlab env`): con Containerlab y Docker locales usa el entorno local; si no, usa Vagrant y ejecuta los comandos dentro de la VM. Se puede forzar con `NETLAB_MODE=vm|native`.
+
+## Scripts
+
+| Comando | Función |
+|---|---|
+| `scripts/install-native.sh` | Instala todo en un Debian/Ubuntu con sudo (sin VM) |
+| `scripts/vagrant.sh up\|ssh\|halt\|provision\|destroy -f` | Gestiona la VM (VirtualBox en 42) |
+| `scripts/check-environment.sh` | Comprueba Docker, Containerlab, imágenes y KVM (código ≠ 0 si falta algo) |
+| `scripts/smoke-test.sh [--linux\|--all\|NN ...]` | Despliega y destruye laboratorios comprobando sus nodos |
+
 ## 1. Requisitos del anfitrión
 
 | Recurso | Mínimo |
@@ -21,7 +46,7 @@ echo 'options kvm_intel nested=1' | sudo tee /etc/modprobe.d/kvm-nested.conf   #
 sudo modprobe -r kvm_intel && sudo modprobe kvm_intel
 ```
 
-Limitaciones: no funciona en anfitriones que no exponen VT-x/AMD-V (VM en la nube sin anidamiento, WSL2 sin KVM, Apple Silicon) y el rendimiento de L2 es inferior al nativo. Los laboratorios solo con nodos Linux no necesitan KVM. Detalle en [`docs/host-requirements.md`](docs/host-requirements.md).
+Limitaciones: no funciona en anfitriones que no exponen VT-x/AMD-V (VM en la nube sin anidamiento, WSL2 sin KVM, Apple Silicon) y el rendimiento de L2 es inferior al nativo. Los laboratorios solo con nodos Linux no necesitan KVM.
 
 ## 2. Instalación de Vagrant y Libvirt (Debian/Ubuntu)
 
@@ -34,9 +59,21 @@ vagrant plugin install vagrant-libvirt
 
 ## 3. Inicio de la VM
 
+En Linux con sudo no se usa VM: `scripts/install-native.sh`. Para 42 (VirtualBox) hay un envoltorio de Vagrant:
+
 ```bash
-vagrant up
+scripts/vagrant.sh up
+scripts/vagrant.sh ssh
+scripts/vagrant.sh destroy -f
 ```
+
+| Perfil | Detección | Proveedor | VM |
+|---|---|---|---|
+| `codespaces` | `$CODESPACES` | sin Vagrant (devcontainer) | — |
+| `42` | existe `~/goinfre` | VirtualBox, datos en goinfre | 2 vCPU, 4 GB, 30 GB |
+| `native` | resto | sin VM: `scripts/install-native.sh` instala Docker, Containerlab e imágenes en el propio equipo (Debian/Ubuntu, sudo) | — |
+
+Forzar perfil: `NETLAB_PROFILE=42 scripts/vagrant.sh up`.
 
 La primera ejecución instala Docker y Containerlab, construye `netlab-debian13:local` y `vrnetlab/openwrt_openwrt:24.10.0`, y descarga e importa SONiC VS (varias decenas de minutos). Finaliza ejecutando `scripts/check-environment.sh`. `vagrant provision` repite el proceso de forma idempotente.
 

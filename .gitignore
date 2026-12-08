@@ -1,0 +1,7 @@
+.clab*
+*.log
+*.pcap
+__pycache__/
+.vagrant/
+artifacts/*
+!artifacts/.gitkeep

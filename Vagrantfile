@@ -15,9 +15,9 @@
 
 Vagrant.require_version ">= 2.4.0"
 
-cpus      = Integer(ENV.fetch("VM_CPUS", "4"))
-memory_mb = Integer(ENV.fetch("VM_MEMORY_MB", "4096"))
-disk_gb   = Integer(ENV.fetch("VM_DISK_GB", "12"))
+cpus      = Integer(ENV.fetch("VM_CPUS", "8"))
+memory_mb = Integer(ENV.fetch("VM_MEMORY_MB", "16384"))
+disk_gb   = Integer(ENV.fetch("VM_DISK_GB", "60"))
 session   = ENV["LIBVIRT_SESSION"] == "1"   # libvirt de usuario (qemu:///session), sin root
 sync_type = ENV.fetch("SYNC_TYPE", session ? "rsync" : "virtiofs")
 
@@ -88,5 +88,5 @@ Vagrant.configure("2") do |config|
   end
 
   config.vm.provision "shell", name: "check-environment", privileged: false,
-    inline: "bash /vagrant/scripts/check-environment.sh"
+    inline: "sudo -iu vagrant bash /vagrant/scripts/check-environment.sh"
 end

@@ -1,0 +1,176 @@
+#!/usr/bin/env bash
+# CLI único del curso. Funciona en tres entornos:
+#   vm          anfitrión con Vagrant (p. ej. 42): ejecuta todo dentro de la VM
+#   native      Linux/Codespaces con Docker y Containerlab (local o tras `netlab install`)
+#   (dentro de la VM se comporta como native)
+set -u
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ENV_FILE=/etc/netlab/images.env
+# shellcheck disable=SC1090
+[ -r "$ENV_FILE" ] && { set -a; . "$ENV_FILE"; set +a; }
+
+die() { echo "netlab: $*" >&2; exit 1; }
+have() { command -v "$1" >/dev/null 2>&1; }
+as_root() { if [ "$(id -u)" -eq 0 ]; then "$@"; else sudo -E "$@"; fi; }
+
+# ---- detección de modo -------------------------------------------------
+detect_mode() {
+  if [ -n "${NETLAB_MODE:-}" ]; then echo "$NETLAB_MODE"; return; fi
+  if have containerlab && have docker; then echo native
+  elif have vagrant && [ -f "$ROOT/Vagrantfile" ]; then echo vm
+  elif [ -n "${CODESPACES:-}" ] || [ "$(id -u)" -eq 0 ] || have sudo; then echo native
+  else echo none; fi
+}
+MODE="$(detect_mode)"
+
+# ---- ejecución de comandos en el "entorno de laboratorio" ----------------
+# lab_exec [-t] comando...   (en vm: dentro de la VM; en native: local)
+lab_exec() {
+  local tty=""; [ "${1:-}" = "-t" ] && { tty="-t"; shift; }
+  case "$MODE" in
+    vm)
+      local cmd; cmd="$(printf '%q ' "$@")"
+      # shellcheck disable=SC2086
+      (cd "$ROOT" && vagrant ssh -c "cd /vagrant && $cmd" -- $tty) ;;
+    native) (cd "$ROOT" && "$@") ;;
+    *) die "sin entorno (ni Docker+Containerlab ni Vagrant). Ejecuta: ./netlab install" ;;
+  esac
+}
+# Dentro del entorno: usar sudo solo si el usuario no está en los grupos.
+in_group() { id -nG | tr ' ' '\n' | grep -qx "$1"; }
+clab() { if [ "$(id -u)" -eq 0 ] || in_group clab_admins; then containerlab "$@"; else sudo -E containerlab "$@"; fi; }
+dk()   { if [ "$(id -u)" -eq 0 ] || in_group docker;      then docker "$@";      else sudo docker "$@"; fi; }
+
+# ---- utilidades de laboratorio -------------------------------------------
+lab_num() {  # "8" | "08" | "ex08" -> 08
+  local n="${1:-}"; n="${n#ex}"; [[ "$n" =~ ^[0-9]{1,2}$ ]] || die "número de ejercicio inválido: '${1:-}'"
+  printf '%02d' "$((10#$n))"
+}
+lab_file() { local n; n="$(lab_num "$1")"; local f="ex$n/lab_$n.yaml"; [ -f "$ROOT/$f" ] || die "no existe $f"; echo "$f"; }
+
+# ---- comandos ------------------------------------------------------------
+cmd_env() {
+  echo "modo:       $MODE"
+  echo "repositorio: $ROOT"
+  have vagrant && echo "vagrant:    $(vagrant --version)"
+  have VBoxManage && echo "virtualbox: $(VBoxManage --version)"
+  have docker && echo "docker:     $(docker --version 2>/dev/null)"
+  have containerlab && echo "containerlab: $(containerlab version 2>/dev/null | awk '/version:/{print $2; exit}')"
+  [ -c /dev/kvm ] && echo "kvm:        /dev/kvm presente"
+  [ -n "${CODESPACES:-}" ] && echo "codespaces: sí"
+  return 0
+}
+
+pick_provider() {
+  if [ -n "${NETLAB_PROVIDER:-}" ]; then echo "$NETLAB_PROVIDER"; return; fi
+  if vagrant plugin list 2>/dev/null | grep -q vagrant-libvirt && have virsh; then echo libvirt
+  elif have VBoxManage; then echo virtualbox
+  else die "ni vagrant-libvirt ni VirtualBox disponibles (fija NETLAB_PROVIDER)"; fi
+}
+
+cmd_install() {
+  if [ "$MODE" = vm ]; then
+    have vagrant || die "falta vagrant"
+    local p; p="$(pick_provider)"
+    echo ">> VM con proveedor $p"
+    if [ "$p" = libvirt ] && ! virsh -c qemu:///system list >/dev/null 2>&1; then export LIBVIRT_SESSION=1; fi
+    (cd "$ROOT" && vagrant up --provider="$p")
+  else
+    # native / Codespaces: provisión directa en esta máquina (requiere sudo/root).
+    [ "$(id -u)" -eq 0 ] || have sudo || die "se necesita root o sudo; en un anfitrión sin sudo usa Vagrant"
+    local user="${SUDO_USER:-$(id -un)}"; [ "$user" = root ] && user="${NETLAB_USER:-root}"
+    for s in 01-base 02-docker 03-containerlab 04-image-debian 05-image-openwrt 06-image-sonic 07-environment; do
+      as_root env REPO_DIR="$ROOT" TARGET_USER="$user" PROVISION_DIR="$ROOT/provision" bash "$ROOT/provision/$s.sh" || die "falló $s"
+    done
+    [ -c /dev/kvm ] && as_root chmod 666 /dev/kvm
+    echo ">> Instalado. Abre una sesión nueva (grupos docker/clab_admins) y ejecuta: ./netlab check"
+  fi
+}
+
+cmd_vm() {  # ssh | halt | destroy | status | provision
+  [ "$MODE" = vm ] || die "'$1' solo aplica al modo vm (Vagrant)"
+  case "$1" in
+    ssh)       (cd "$ROOT" && vagrant ssh) ;;
+    halt)      (cd "$ROOT" && vagrant halt) ;;
+    provision) (cd "$ROOT" && vagrant provision) ;;
+    status)    (cd "$ROOT" && vagrant status) ;;
+    destroy-vm) (cd "$ROOT" && vagrant destroy -f) ;;
+  esac
+}
+
+cmd_list() {
+  printf '%-4s %-28s %s\n' NN NODOS KINDS
+  for f in "$ROOT"/ex*/lab_*.yaml; do
+    n="$(basename "$f" .yaml)"; n="${n#lab_}"
+    nodes="$(grep -cE '^\s+kind:' "$f")"
+    kinds="$(grep -hE '^\s+kind:' "$f" | awk '{print $2}' | sort -u | paste -sd, -)"
+    printf '%-4s %-28s %s\n' "$n" "$nodes nodos" "$kinds"
+  done
+}
+
+run_clab() {  # run_clab acción [NN]  -> valida el ejercicio ANTES de ejecutar nada
+  local action="$1" f=""
+  if [ -n "${2:-}" ]; then f="$(lab_file "$2")" || exit 1; fi
+  local args=""
+  case "$action" in
+    deploy)  args="deploy -t '$f' --reconfigure" ;;
+    destroy) args="destroy -t '$f' --cleanup" ;;
+    inspect) if [ -n "$f" ]; then args="inspect -t '$f'"; else args="inspect --all"; fi ;;
+    destroy-all) args="destroy --all --cleanup" ;;
+  esac
+  lab_exec bash -c "$(declare -f clab in_group); clab $args"
+}
+cmd_deploy()   { [ -n "${1:-}" ] || die "uso: netlab deploy NN"; run_clab deploy "$1"; }
+cmd_destroy()  { [ -n "${1:-}" ] || die "uso: netlab destroy NN"; run_clab destroy "$1"; }
+cmd_redeploy() { cmd_destroy "$1" && cmd_deploy "$1"; }
+cmd_inspect()  { run_clab inspect "${1:-}"; }
+cmd_destroy_all() { run_clab destroy-all; }
+
+cmd_sh() {  # sh N nodo [comando...]
+  local n; n="$(lab_num "${1:-}")"; local node="${2:-}"; shift 2 2>/dev/null || true
+  [ -n "$node" ] || { lab_exec bash -c "docker ps --filter label=containerlab=lab$n --format '{{.Names}}'"; die "indica nodo: netlab sh $n <nodo> [cmd]"; }
+  local c="clab-lab$n-$node"
+  if [ $# -gt 0 ]; then
+    lab_exec -t bash -c "$(declare -f dk in_group); dk exec -it $c $(printf '%q ' "$@")"
+  else
+    # Debian/FRR: bash; si no existe (OpenWrt/SONiC) se usa sh.
+    lab_exec -t bash -c "$(declare -f dk in_group); dk exec -it $c bash 2>/dev/null || dk exec -it $c sh"
+  fi
+}
+
+usage() {
+cat <<U
+netlab — CLI de los laboratorios Containerlab   (modo detectado: $MODE)
+
+Entorno
+  install                 prepara el entorno (VM con Vagrant, o instalación nativa/Codespaces)
+  env                     muestra modo y herramientas detectadas
+  check | smoke [args]    comprobación del entorno / prueba de despliegue
+  ssh | halt | provision | status | destroy-vm    (solo modo vm)
+
+Laboratorios (NN = 1..19)
+  list                    ejercicios disponibles
+  deploy NN | destroy NN | redeploy NN | inspect [NN] | destroy-all
+  sh NN nodo [cmd]        shell (o comando) en un nodo
+
+Variables: NETLAB_MODE=vm|native, NETLAB_PROVIDER=libvirt|virtualbox
+U
+}
+
+sub="${1:-help}"; [ $# -gt 0 ] && shift
+case "$sub" in
+  env) cmd_env ;;
+  install|up) cmd_install ;;
+  ssh|halt|provision|status|destroy-vm) cmd_vm "$sub" ;;
+  list|ls) cmd_list ;;
+  deploy) cmd_deploy "${1:-}" ;;
+  destroy) cmd_destroy "${1:-}" ;;
+  redeploy) cmd_redeploy "${1:-}" ;;
+  inspect) cmd_inspect "${1:-}" ;;
+  destroy-all) cmd_destroy_all ;;
+  sh|shell|exec) cmd_sh "$@" ;;
+  check) lab_exec bash scripts/check-environment.sh ;;
+  smoke) lab_exec bash scripts/smoke-test.sh "$@" ;;
+  help|-h|--help) usage ;;
+  *) usage; exit 2 ;;
+esac

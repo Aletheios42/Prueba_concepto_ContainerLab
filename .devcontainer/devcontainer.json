@@ -1,0 +1,10 @@
+{
+  "name": "containerlab-networking-course",
+  "image": "mcr.microsoft.com/devcontainers/base:trixie",
+  "features": {
+    "ghcr.io/devcontainers/features/docker-in-docker:2": { "moby": false }
+  },
+  "privileged": true,
+  "hostRequirements": { "cpus": 4, "memory": "16gb", "storage": "32gb" },
+  "postCreateCommand": "sudo bash .devcontainer/setup.sh"
+}
