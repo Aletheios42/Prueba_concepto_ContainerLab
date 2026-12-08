@@ -1,30 +1,145 @@
-# Labs rotos de containerlab (principiantes)
+# Laboratorios de redes con Containerlab
 
-Despliegue: `sudo containerlab deploy -t labN.clab.yml`
-Acceso a un nodo: `docker exec -it clab-labN-<nodo> sh`
-(Alpine no trae sshd; si quieres SSH real, usa una imagen con sshd.)
+19 ejercicios independientes (`ex01`–`ex19`). Cada directorio contiene su topología `lab_NN.yaml` y su guía `README.md`. El repositorio incluye una VM Vagrant/libvirt que instala todo lo necesario.
 
-## Lab 1: dos hosts, no hay ping
-Objetivo: `h1` (192.168.1.1) debe hacer ping a `h2` (192.168.1.2).
-Pista: conectate a `h2` y mira su IP con `ip addr show eth1`. Compara su subred con la de h1.
+## 1. Requisitos del anfitrión
 
-## Lab 2: host - router - host, no hay conectividad
-Objetivo: `h1` (10.0.1.2) debe hacer ping a `h2` (10.0.2.2).
-Pista: conectate a `r1` (`docker exec -it clab-lab2-r1 sh`). Las IPs estan bien: mira si el router reenvia paquetes (`sysctl net.ipv4.ip_forward`).
+| Recurso | Mínimo |
+|---|---|
+| SO | Linux x86-64 con KVM (`/dev/kvm`) |
+| CPU | Intel VT-x o AMD-V; 8 hilos recomendados |
+| RAM | 16 GB libres para la VM (ajustable con `VM_MEMORY_MB`) |
+| Disco | 60 GB libres para la VM (`VM_DISK_GB`) |
+| Red | Acceso a Docker Hub/ghcr.io, GitHub, download.docker.com, downloads.openwrt.org y sonic-build.azurewebsites.net |
+| Software | Vagrant ≥ 2.4, libvirt/QEMU, plugin `vagrant-libvirt` |
 
-## Lab 3: dos routers, el ping de ida no vuelve
-Objetivo: `h1` (10.0.1.2) debe hacer ping a `h2` (10.0.2.2).
-Pista: usa `tcpdump -ni eth1` en `r2` y revisa `ip route` en `r1` y `r2`. Los paquetes llegan a h2, pero la respuesta se pierde en el camino de vuelta.
+Virtualización anidada: OpenWrt se ejecuta como VM QEMU dentro del contenedor, que está dentro de la VM Vagrant (L0 anfitrión → L1 VM → L2 OpenWrt). Requiere que el anfitrión tenga habilitado `nested`:
 
----
-## SOLUCIONES (no mirar antes de intentarlo)
+```bash
+cat /sys/module/kvm_intel/parameters/nested    # o kvm_amd; debe dar Y o 1
+echo 'options kvm_intel nested=1' | sudo tee /etc/modprobe.d/kvm-nested.conf   # kvm_amd en AMD
+sudo modprobe -r kvm_intel && sudo modprobe kvm_intel
+```
 
-Lab 1 (en h2):
-    ip addr flush dev eth1
-    ip addr add 192.168.1.2/24 dev eth1
+Limitaciones: no funciona en anfitriones que no exponen VT-x/AMD-V (VM en la nube sin anidamiento, WSL2 sin KVM, Apple Silicon) y el rendimiento de L2 es inferior al nativo. Los laboratorios solo con nodos Linux no necesitan KVM. Detalle en [`docs/host-requirements.md`](docs/host-requirements.md).
 
-Lab 2 (en r1):
-    sysctl -w net.ipv4.ip_forward=1
+## 2. Instalación de Vagrant y Libvirt (Debian/Ubuntu)
 
-Lab 3 (en r2):
-    ip route add 10.0.1.0/24 via 10.0.12.1
+```bash
+sudo apt install -y qemu-kvm libvirt-daemon-system libvirt-dev ruby-dev build-essential
+sudo usermod -aG libvirt,kvm "$USER"        # cerrar y abrir sesión
+# Vagrant: https://developer.hashicorp.com/vagrant/install
+vagrant plugin install vagrant-libvirt
+```
+
+## 3. Inicio de la VM
+
+```bash
+vagrant up
+```
+
+La primera ejecución instala Docker y Containerlab, construye `netlab-debian13:local` y `vrnetlab/openwrt_openwrt:24.10.0`, y descarga e importa SONiC VS (varias decenas de minutos). Finaliza ejecutando `scripts/check-environment.sh`. `vagrant provision` repite el proceso de forma idempotente.
+
+Variables opcionales del anfitrión: `VM_CPUS`, `VM_MEMORY_MB`, `VM_DISK_GB`, `SYNC_TYPE` (`virtiofs`, `rsync`, `9p`, `nfs`), `SONIC_BRANCH`, `SONIC_BUILD_ID`, `SONIC_VS_URL`, `SONIC_VS_SHA256`, `CLAB_VERSION`.
+
+### Imágenes
+
+| Variable | Valor | Origen |
+|---|---|---|
+| `DEBIAN_IMAGE` | `netlab-debian13:local` | `images/debian13/Dockerfile` |
+| `OPENWRT_IMAGE` | `vrnetlab/openwrt_openwrt:24.10.0` | [srl-labs/vrnetlab](https://github.com/srl-labs/vrnetlab) (commit fijado) + imagen oficial de openwrt.org, MD5 verificado |
+| `SONIC_VS_IMAGE` | `docker-sonic-vs:<rama>` (por defecto `202511`) | artefacto `target/docker-sonic-vs.gz` del pipeline oficial de SONiC |
+
+SONiC: `kind: sonic-vs` requiere la imagen de **contenedor** `docker-sonic-vs`, no el disco de VM `sonic-vs.img.gz` (ese es para `kind: sonic-vm`). El build se elige con `SONIC_BRANCH` y, para fijarlo exactamente, `SONIC_BUILD_ID` (ver *Build History* en <https://sonic-build.azurewebsites.net/ui/sonic/pipelines>, plataforma `vs`). Si el artefacto ya no está disponible, descarga `docker-sonic-vs.gz` y colócalo en `artifacts/`; tiene prioridad sobre la descarga. Opcionalmente verifica con `SONIC_VS_SHA256`.
+
+## 4. Acceso por SSH
+
+```bash
+vagrant ssh
+cd /vagrant
+scripts/check-environment.sh
+echo "$DEBIAN_IMAGE $OPENWRT_IMAGE $SONIC_VS_IMAGE"
+```
+
+## 5. Ejecución y destrucción de laboratorios
+
+Desde `/vagrant`, sustituyendo `NN`:
+
+```bash
+containerlab deploy  -t exNN/lab_NN.yaml
+containerlab destroy -t exNN/lab_NN.yaml --cleanup
+```
+
+Comprobación rápida de nodos Linux: `scripts/smoke-test.sh` (`--all` incluye OpenWrt y SONiC; `05 08` selecciona ejercicios).
+
+## 6. Comandos esenciales de Containerlab
+
+```bash
+containerlab inspect -t exNN/lab_NN.yaml
+containerlab inspect --all
+containerlab graph   -t exNN/lab_NN.yaml
+containerlab redeploy -t exNN/lab_NN.yaml
+docker exec -it clab-labNN-<nodo> bash       # nodos Linux
+docker exec -it clab-labNN-<nodo> vtysh      # SONiC / FRR
+docker logs -f clab-labNN-<nodo>
+```
+
+En OpenWrt: `ssh root@clab-labNN-<nodo>` (contraseña `labroot`) o `docker exec -it clab-labNN-<nodo> telnet localhost 5000`. En OpenWrt `eth0` es gestión, `eth1` WAN y `eth2` LAN; el arranque con KVM tarda 1–3 min. En SONiC `eth1` → `Ethernet0`, `eth2` → `Ethernet4`.
+
+## 7. Comandos habituales de Linux Networking
+
+```bash
+ip -br link; ip -br addr; ip route; ip neigh
+ip addr add 10.0.0.1/24 dev eth1; ip link set eth1 up
+ip route get 10.0.0.2
+ip link add br0 type bridge; ip link set eth1 master br0
+bridge link; bridge fdb show; bridge vlan show
+ip link add link eth1 name eth1.10 type vlan id 10
+ip netns add ns1; ip link add v1 type veth peer name v2; ip link set v2 netns ns1
+sysctl -w net.ipv4.ip_forward=1
+nft list ruleset; iptables -S; conntrack -L
+```
+
+## 8. Comandos de diagnóstico
+
+```bash
+ping -c 4 10.0.0.2
+traceroute -n 10.0.0.2
+arping -I eth1 10.0.0.2
+tcpdump -ni eth1 'arp or icmp'
+ss -lntup
+ethtool eth1
+dig @10.0.0.53 lab.test A
+dhclient -v eth1
+```
+
+NOS:
+
+```bash
+# OpenWrt
+ubus call system board; uci show network; uci show firewall; uci commit network
+# SONiC
+show version; show interfaces status; show vlan brief; show mac
+# FRRouting
+vtysh -c 'show ip ospf neighbor'; vtysh -c 'show ip route'
+```
+
+Método: interfaces y enlace → VLAN/bridge/MAC → direcciones y ARP → ruta de ida y de retorno → captura en ambos extremos → firewall y servicios. Cambia una variable cada vez.
+
+## 9. Apagado y eliminación de la VM
+
+```bash
+containerlab destroy --all --cleanup   # dentro de la VM
+vagrant halt                           # apagar (conserva imágenes)
+vagrant up                             # reanudar
+vagrant destroy -f                     # eliminar la VM y su disco (se pierden las imágenes)
+```
+
+## Notas
+
+- Las rutas relativas de `binds` en los YAML se resuelven respecto al directorio de cada topología (`../images/debian13`).
+- Los cambios hechos dentro de un nodo se pierden al destruir el laboratorio.
+
+## Documentación
+
+[Containerlab](https://containerlab.dev/) · [vrnetlab OpenWrt](https://github.com/srl-labs/vrnetlab/tree/master/openwrt) · [kind sonic-vs](https://containerlab.dev/manual/kinds/sonic-vs/) · [OpenWrt UCI](https://openwrt.org/docs/guide-user/base-system/uci) · [SONiC](https://sonic-net.github.io/SONiC/) · [FRRouting](https://docs.frrouting.org/)

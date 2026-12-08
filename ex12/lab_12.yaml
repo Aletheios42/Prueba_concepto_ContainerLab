@@ -1,0 +1,19 @@
+name: lab12
+
+topology:
+  nodes:
+        client:
+          kind: linux
+          image: ${DEBIAN_IMAGE:=netlab-debian13:local}
+          binds:
+            - ../images/debian13:/opt/netlab-image:ro
+          cmd: sleep infinity
+        dns:
+          kind: linux
+          image: ${DEBIAN_IMAGE:=netlab-debian13:local}
+          binds:
+            - ../images/debian13:/opt/netlab-image:ro
+          cmd: sleep infinity
+
+  links:
+    - endpoints: ["client:eth1", "dns:eth1"]

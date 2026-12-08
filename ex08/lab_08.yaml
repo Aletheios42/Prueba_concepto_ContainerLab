@@ -1,0 +1,26 @@
+name: lab08
+
+topology:
+  nodes:
+        lan1:
+          kind: linux
+          image: ${DEBIAN_IMAGE:=netlab-debian13:local}
+          binds:
+            - ../images/debian13:/opt/netlab-image:ro
+          cmd: sleep infinity
+        router:
+          kind: openwrt
+          image: ${OPENWRT_IMAGE:=vrnetlab/openwrt_openwrt:24.10.0}
+          env:
+            USERNAME: root
+            PASSWORD: labroot
+        lan2:
+          kind: linux
+          image: ${DEBIAN_IMAGE:=netlab-debian13:local}
+          binds:
+            - ../images/debian13:/opt/netlab-image:ro
+          cmd: sleep infinity
+
+  links:
+    - endpoints: ["lan1:eth1", "router:eth1"]
+    - endpoints: ["router:eth2", "lan2:eth1"]

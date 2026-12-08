@@ -1,0 +1,19 @@
+name: lab05
+
+topology:
+  nodes:
+        h1:
+          kind: linux
+          image: ${DEBIAN_IMAGE:=netlab-debian13:local}
+          binds:
+            - ../images/debian13:/opt/netlab-image:ro
+          cmd: sleep infinity
+        h2:
+          kind: linux
+          image: ${DEBIAN_IMAGE:=netlab-debian13:local}
+          binds:
+            - ../images/debian13:/opt/netlab-image:ro
+          cmd: sleep infinity
+
+  links:
+    - endpoints: ["h1:eth1", "h2:eth1"]

@@ -1,8 +1,0 @@
-name: lab1
-topology:
-  nodes:
-    h1: {kind: linux, image: alpine:latest, exec: ["ip addr add 192.168.1.1/24 dev eth1"]}
-    # FALLO: h2 con IP en otra subred
-    h2: {kind: linux, image: alpine:latest, exec: ["ip addr add 192.168.2.2/24 dev eth1"]}
-  links:
-    - endpoints: ["h1:eth1", "h2:eth1"]

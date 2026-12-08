@@ -1,0 +1,40 @@
+name: lab19
+
+topology:
+  nodes:
+        host1:
+          kind: linux
+          image: ${DEBIAN_IMAGE:=netlab-debian13:local}
+          binds:
+            - ../images/debian13:/opt/netlab-image:ro
+          cmd: sleep infinity
+        vtep1:
+          kind: linux
+          image: ${DEBIAN_IMAGE:=netlab-debian13:local}
+          binds:
+            - ../images/debian13:/opt/netlab-image:ro
+          cmd: sleep infinity
+        underlay:
+          kind: linux
+          image: ${DEBIAN_IMAGE:=netlab-debian13:local}
+          binds:
+            - ../images/debian13:/opt/netlab-image:ro
+          cmd: sleep infinity
+        vtep2:
+          kind: linux
+          image: ${DEBIAN_IMAGE:=netlab-debian13:local}
+          binds:
+            - ../images/debian13:/opt/netlab-image:ro
+          cmd: sleep infinity
+        host2:
+          kind: linux
+          image: ${DEBIAN_IMAGE:=netlab-debian13:local}
+          binds:
+            - ../images/debian13:/opt/netlab-image:ro
+          cmd: sleep infinity
+
+  links:
+    - endpoints: ["host1:eth1", "vtep1:eth1"]
+    - endpoints: ["vtep1:eth2", "underlay:eth1"]
+    - endpoints: ["underlay:eth2", "vtep2:eth1"]
+    - endpoints: ["vtep2:eth2", "host2:eth1"]

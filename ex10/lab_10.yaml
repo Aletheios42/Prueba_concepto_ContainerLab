@@ -1,0 +1,27 @@
+name: lab10
+
+topology:
+  nodes:
+        h1:
+          kind: linux
+          image: ${DEBIAN_IMAGE:=netlab-debian13:local}
+          binds:
+            - ../images/debian13:/opt/netlab-image:ro
+          cmd: sleep infinity
+        sw1:
+          kind: sonic-vs
+          image: ${SONIC_VS_IMAGE}
+        sw2:
+          kind: sonic-vs
+          image: ${SONIC_VS_IMAGE}
+        h2:
+          kind: linux
+          image: ${DEBIAN_IMAGE:=netlab-debian13:local}
+          binds:
+            - ../images/debian13:/opt/netlab-image:ro
+          cmd: sleep infinity
+
+  links:
+    - endpoints: ["h1:eth1", "sw1:eth1"]
+    - endpoints: ["sw1:eth2", "sw2:eth1"]
+    - endpoints: ["sw2:eth2", "h2:eth1"]

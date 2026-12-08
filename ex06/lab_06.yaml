@@ -1,0 +1,13 @@
+name: lab06
+
+topology:
+  nodes:
+        lab:
+          kind: linux
+          image: ${DEBIAN_IMAGE:=netlab-debian13:local}
+          binds:
+            - ../images/debian13:/opt/netlab-image:ro
+          cmd: sleep infinity
+
+  links:
+    []
